@@ -932,9 +932,11 @@ private:
         return {std::move(image), std::move(imageMemory)};
     }
 
-    void createTextureImage() {
+    void createTextureImage(const std::string& filename) {
+        const std::string path = std::string(TEXTURE_DIR) + filename;
+
         int texWidth, texHeight, texChannels;
-        stbi_uc *pixels = stbi_load(TEXTURE_DIR "viking_room.png", &texWidth, &texHeight, &texChannels, STBI_rgb_alpha);
+        stbi_uc *pixels = stbi_load(path.c_str(), &texWidth, &texHeight, &texChannels, STBI_rgb_alpha);
         vk::DeviceSize imageSize = texWidth * texHeight * 4;
 
         if (!pixels) {
@@ -1096,13 +1098,15 @@ private:
         depthImageView                         = createImageView(depthImage, depthFormat, vk::ImageAspectFlagBits::eDepth);
     }
 
-    void loadModel() {
+    void loadModel(const std::string& filename) {
+        const std::string path = std::string(MODEL_DIR) + filename;
+
         tinyobj::attrib_t attrib;
         std::vector<tinyobj::shape_t> shapes;
         std::vector<tinyobj::material_t> materials;
         std::string warn, err;
 
-        if (!tinyobj::LoadObj(&attrib, &shapes, &materials, &warn, &err, MODEL_DIR "viking_room.obj")) {
+        if (!tinyobj::LoadObj(&attrib, &shapes, &materials, &warn, &err, path.c_str())) {
             throw std::runtime_error(warn + err);
         }
 
@@ -1151,10 +1155,10 @@ private:
         createGraphicsPipeline();
         createCommandPool();
         createDepthResources();
-        createTextureImage();
+        createTextureImage("viking_room.png");
         createTextureImageView();
         createTextureSampler();
-        loadModel();
+        loadModel("viking_room.obj");
         createVertexBuffer();
         createIndexBuffer();
         createUniformBuffers();
