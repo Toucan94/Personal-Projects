@@ -88,6 +88,7 @@ target_compile_definitions(Main PRIVATE
     VULKAN_HPP_HANDLE_ERROR_OUT_OF_DATE_AS_SUCCESS
     SHADER_DIR="${CMAKE_CURRENT_SOURCE_DIR}/shaders/"
     TEXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/textures/"
+    MODEL_DIR="${CMAKE_CURRENT_SOURCE_DIR}/models/"
 )
 
 function (add_slang_shader_target TARGET)
