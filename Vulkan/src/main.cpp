@@ -176,6 +176,30 @@ private:
     vk::raii::DeviceMemory               depthImageMemory            = nullptr;
     vk::raii::ImageView                  depthImageView              = nullptr;
 
+    bool isFullscreen = false;
+
+    float deltaTime;
+
+    double cursorX = 0, cursorY = 0;
+
+    glm::vec3 camUp = glm::vec3(0.0f, 0.0f, 1.0f);
+    glm::vec3 camBack = glm::vec3(0.0f, -1.0f, 0.0f);
+    glm::vec3 camPos = glm::vec3(0.0f);
+    float camPitch = 0.0f, camYaw = 0.0f;
+
+    float moveSpeed = 0.001f;
+    float lookSensitivity = 0.003f;
+
+    const glm::vec3 worldUp = glm::vec3(0.0f, 0.0f, 1.0f);
+
+    bool moveForward = false;
+    bool moveBackward = false;
+    bool moveLeft = false;
+    bool moveRight = false;
+    bool moveUp = false;
+    bool moveDown = false;
+
+
     static VKAPI_ATTR vk::Bool32 VKAPI_CALL debugCallback(vk::DebugUtilsMessageSeverityFlagBitsEXT      severity,
                                                           vk::DebugUtilsMessageTypeFlagsEXT             type,
                                                           const vk::DebugUtilsMessengerCallbackDataEXT  * pCallbackData,
@@ -197,6 +221,122 @@ private:
         window = glfwCreateWindow(WIDTH, HEIGHT, "Vulkan", nullptr, nullptr);
         glfwSetWindowUserPointer(window, this);
         glfwSetFramebufferSizeCallback(window, framebufferResizeCallback);
+        glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
+        glfwSetKeyCallback(window, key_callback);
+        glfwSetCursorPosCallback(window, cursor_position_callback);
+        glfwSetScrollCallback(window, scroll_callback);
+        glfwSetMouseButtonCallback(window, mouse_button_callback);
+    }
+
+    static void key_callback(GLFWwindow* window, int key, int scancode, int action, int mods) {
+        auto app = reinterpret_cast<HelloTriangleApplication*>(glfwGetWindowUserPointer(window));
+        // Escape exits the app
+        if (key == GLFW_KEY_ESCAPE && action == GLFW_PRESS) {
+            glfwSetWindowShouldClose(window, GLFW_TRUE);
+        }
+
+        if (key == GLFW_KEY_W && action == GLFW_PRESS) app->moveForward = true;
+        else if (key == GLFW_KEY_W && action == GLFW_RELEASE) app->moveForward = false;
+
+        if (key == GLFW_KEY_S && action == GLFW_PRESS) app->moveBackward = true;
+        else if (key == GLFW_KEY_S && action == GLFW_RELEASE) app->moveBackward = false;
+
+        if (key == GLFW_KEY_A && action == GLFW_PRESS) app->moveLeft = true;
+        else if (key == GLFW_KEY_A && action == GLFW_RELEASE) app->moveLeft = false;
+
+        if (key == GLFW_KEY_D && action == GLFW_PRESS) app->moveRight = true;
+        else if (key == GLFW_KEY_D && action == GLFW_RELEASE) app->moveRight = false;
+
+        if (key == GLFW_KEY_SPACE && action == GLFW_PRESS) app->moveUp = true;
+        else if (key == GLFW_KEY_SPACE && action == GLFW_RELEASE) app->moveUp = false;
+
+        if (key == GLFW_KEY_LEFT_CONTROL && action == GLFW_PRESS) app->moveDown = true;
+        else if (key == GLFW_KEY_LEFT_CONTROL && action == GLFW_RELEASE) app->moveDown = false;
+    
+        if (key == GLFW_KEY_R && action == GLFW_PRESS) {
+            app->camUp = glm::vec3(0.0f, 0.0f, 1.0f);
+            app->camBack = glm::vec3(0.0f, -1.0f, 0.0f);
+            app->camPos = glm::vec3(0.0f);
+            app->camPitch = 0.0f, app->camYaw = 0.0f;
+        }
+
+        if (key == GLFW_KEY_F11 && action == GLFW_PRESS && !app->isFullscreen) {
+            glfwSetWindowMonitor(window, glfwGetPrimaryMonitor(), 0, 0, 2560, 1440, GLFW_DONT_CARE);
+            app->isFullscreen = true;
+        }
+        else if (key == GLFW_KEY_F11 && action == GLFW_PRESS && app->isFullscreen) {
+            glfwSetWindowMonitor(window, nullptr, 2560/2 - WIDTH/2, 1440/2 - HEIGHT/2, WIDTH, HEIGHT, GLFW_DONT_CARE);
+            app->isFullscreen = false;
+        }
+    }
+
+    static void cursor_position_callback(GLFWwindow* window, double xpos, double ypos) {
+        auto app = reinterpret_cast<HelloTriangleApplication*>(glfwGetWindowUserPointer(window));
+
+        float dx = static_cast<float>(app->cursorX - xpos), dy = static_cast<float>(app->cursorY - ypos);
+
+        if (dx < 0) app->camYaw += app->lookSensitivity;  // Right
+        if (dx > 0) app->camYaw -= app->lookSensitivity; // Left
+
+        if (dy < 0) app->camPitch -= app->lookSensitivity;  // Up
+        if (dy > 0) app->camPitch += app->lookSensitivity;  // Down
+
+        app->cursorX = xpos, app->cursorY = ypos;
+
+        app->rebuildCameraOrientation();
+    }
+
+    static void mouse_button_callback(GLFWwindow* window, int button, int action, int mods) {
+        auto app = reinterpret_cast<HelloTriangleApplication*>(glfwGetWindowUserPointer(window));
+
+        if (button == GLFW_MOUSE_BUTTON_5 && action == GLFW_PRESS) app->lookSensitivity += 0.001f;
+        if (button == GLFW_MOUSE_BUTTON_4 && action == GLFW_PRESS) app->lookSensitivity -= 0.001f;
+
+        std::cout << "Look sensitivity = " << app->lookSensitivity << std::endl;
+    }
+
+    static void scroll_callback(GLFWwindow* window, double xoffset, double yoffset) {
+        auto app = reinterpret_cast<HelloTriangleApplication*>(glfwGetWindowUserPointer(window));
+
+        if (yoffset < 0) app->moveSpeed -= 0.001f;
+        else if (yoffset > 0) app->moveSpeed += 0.001f;
+
+        std::cout << "Move speed = " << app->moveSpeed << std::endl;
+    }
+
+    void rebuildCameraOrientation() {
+        //Limit pitch
+        const float maxPitch = glm::radians(89.0f);
+        if (camPitch > maxPitch) camPitch = maxPitch;
+        if (camPitch < -maxPitch) camPitch = -maxPitch;
+
+        float cy = std::cos(camYaw);
+        float sy = std::sin(camYaw);
+        float cp = std::cos(camPitch);
+        float sp = std::sin(camPitch);
+
+        glm::vec3 forward = glm::normalize(glm::vec3(
+            cp * sy,
+            cp * cy,
+            sp
+        ));
+
+        glm::vec3 right = glm::normalize(glm::cross(forward, worldUp));
+        glm::vec3 newUp = glm::normalize(glm::cross(right, forward));
+        
+        camBack = -forward;
+        camUp = newUp;
+    }
+
+    void handleMovement() {
+        auto forward = -camBack;
+        auto right = glm::normalize(glm::cross(forward, camUp));
+        if (moveForward) camPos += forward * moveSpeed;
+        if (moveBackward) camPos -= forward * moveSpeed;
+        if (moveLeft) camPos -= right * moveSpeed;
+        if (moveRight) camPos += right * moveSpeed;
+        if (moveUp) camPos += worldUp * moveSpeed;
+        if (moveDown) camPos -= worldUp * moveSpeed;
     }
 
     static void framebufferResizeCallback(GLFWwindow* window, int width, int height) {
@@ -1171,6 +1311,8 @@ private:
     void mainLoop() {
         while (!glfwWindowShouldClose(window)) {
             glfwPollEvents();
+            double xpos, ypos;
+            glfwGetCursorPos(window, &xpos, &ypos);
             drawFrame();
         }
 
@@ -1206,12 +1348,14 @@ private:
         static auto startTime = std::chrono::high_resolution_clock::now();
 
         auto currentTime = std::chrono::high_resolution_clock::now();
-        float time       = std::chrono::duration<float, std::chrono::seconds::period>(currentTime - startTime).count();
+        deltaTime        = std::chrono::duration<float, std::chrono::seconds::period>(currentTime - startTime).count();
+
+        if (moveForward || moveBackward || moveLeft || moveRight || moveUp || moveDown) handleMovement();
 
         UniformBufferObject ubo{};
-        ubo.model = rotate(glm::mat4(1.0f), time * glm::radians(90.0f), glm::vec3(0.0f, 0.0f, 1.0f));
+        ubo.model = rotate(glm::mat4(1.0f), 1 * glm::radians(-45.0f), glm::vec3(0.0f, 0.0f, 1.0f));
 
-        ubo.view = lookAt(glm::vec3(2.0f, 2.0f, 2.0f), glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 0.0f, 1.0f));
+        ubo.view = lookAt(camPos, camPos-camBack, camUp);
 
         ubo.proj = glm::perspective(glm::radians(45.0f), static_cast<float>(swapChainExtent.width) / static_cast<float>(swapChainExtent.height), 0.1f, 10.0f);
 
